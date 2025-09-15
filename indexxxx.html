@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full" x-data="dashboardState()" x-init="init()" :class="{ 'dark': darkMode, 'table-compact': compactTable }">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GKP Immanuel Pacet — Dashboard</title>
+    <meta name="description" content="Dashboard & Navigasi Website Gereja" />
+
+    <!-- Prevent dark-mode flash -->
+    <script>
+      try {
+        const stored = localStorage.getItem("gkp:dark");
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (stored === "1" || (stored === null && prefersDark)) {
+          document.documentElement.classList.add("dark");
+        }
+      } catch {}
+    </script>
+
+    <!-- Tailwind (latest via CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Alpine.js -->
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Lucide icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              brand: {
+                50: "#eef7ff",
+                100: "#d9ecff",
+                200: "#bfe0ff",
+                300: "#95cbff",
+                400: "#63adff",
+                500: "#3b8cff",
+                600: "#1f6df5",
+                700: "#1957cd",
+                800: "#1648a6",
+                900: "#143e89",
+              },
+            },
+          },
+        },
+      };
+    </script>
+
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%95%8D%3C/text%3E%3C/svg%3E"
+    />
+
+    <style>
+      :root { color-scheme: light dark; }
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-thumb { background: rgb(203 213 225); border-radius: 9999px; }
+      .dark ::-webkit-scrollbar-thumb { background: rgb(71 85 105); }
+      [x-cloak]{display:none!important;}
+     /* === Sidebar collapsed: ikon-only === */
+    .sidebar-collapsed .nav-text { display: none !important; }
+    .sidebar-collapsed details > summary .chev { display: none !important; }
+    .sidebar-collapsed details > div { display: none !important; } /* sublink disembunyikan */
+    .sidebar-collapsed details > summary {
+         justify-content: center;
+        gap: 0.25rem;              /* kecilkan gap */
+        padding-left: .5rem;
+        padding-right: .5rem;
+    }
+    .sidebar-collapsed nav a { justify-content: center; gap: 0; padding-left: .5rem; padding-right: .5rem; }
+    .sidebar-collapsed nav a i { margin: 0; } /* rapihin ikon */
+    .sidebar-collapsed .brand-text { display: none !important; }  /* aman kalau kamu pakai class ini */
+
+    /* Compact table (sudah kamu aktifkan) – tambah sedikit rapetan header */
+    .table-compact table { font-size: 0.8125rem; }
+    .table-compact th, .table-compact td { padding: 0.25rem 0.5rem !important; line-height: 1.2; }
+    .table-compact thead th { white-space: nowrap; }
+    .table-compact .truncate { max-width: 10rem; }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = "https://evktxptdhuuttryhgkae.supabase.co";   // ganti
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2a3R4cHRkaHV1dHRyeWhna2FlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc5NDgwMzgsImV4cCI6MjA3MzUyNDAzOH0.0hA6G0pbLPfXrOkfvxw3autnnTN1Avmixg4Q43TpY5g";         // ganti
+  const CHURCH_ID = "gkp-immanuel-pacet";
+  window.sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+</script>
+  </head>
+
+  <body class="h-full bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
+    <div class="min-h-screen flex">
+      <!-- Sidebar -->
+      <aside
+        class="fixed inset-y-0 left-0 z-40 bg-white/90 backdrop-blur border-r border-slate-200 dark:bg-slate-900/80 dark:border-slate-800
+         lg:static lg:translate-x-0 transform transition-all duration-200"
+  :class="[
+    { '-translate-x-full': !sidebarOpen, 'translate-x-0': sidebarOpen },
+    sidebarCollapsed ? 'w-16 p-2 sidebar-collapsed' : 'w-72 p-4'
+  ]"
+  @keydown.escape.window="sidebarOpen=false"
+      >
+        <div class="flex items-center gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+          <div class="h-10 w-10 grid place-items-center rounded-xl bg-brand-600 text-white font-bold">G</div>
+          <div class="nav-text">
+            <p class="font-semibold leading-tight">GKP ImmPact</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Panel Admin & Navigasi</p>
+          </div>
+          <button
+            class="ml-auto lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+            @click="sidebarOpen=false"
+            aria-label="Tutup menu"
+          >
+            <i data-lucide="x" class="h-5 w-5"></i>
+          </button>
+          <!-- Tombol collapse untuk desktop -->
+<button
+  class="hidden lg:inline-flex p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+  @click="toggleSidebarWidth()"
+  :title="sidebarCollapsed ? 'Perlebar panel' : 'Perkecil panel'"
+>
+  <i :data-lucide="sidebarCollapsed ? 'chevrons-right' : 'chevrons-left'" class="h-5 w-5"></i>
+</button>
+<!-- Toggle Compact Table (desktop only) -->
+<button
+  class="hidden lg:inline-flex p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+  @click="toggleCompactTable()"
+  :title="compactTable ? 'Mode tabel normal' : 'Mode tabel ringkas'"
+>
+  <i :data-lucide="compactTable ? 'maximize-2' : 'minimize-2'" class="h-5 w-5"></i>
+</button>
+
+        </div>
+
+        <!-- Nav -->
+        <nav class="mt-4 space-y-1 text-sm">
+          <!-- Beranda -->
+          <a
+            href="#/beranda"
+            class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+            :class="route === '#/beranda'
+              ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+              : 'text-slate-700 dark:text-slate-200'"
+          >
+            <i data-lucide="home" class="h-4 w-4"></i><span class="nav-text">Beranda</span>
+          </a>
+
+          <!-- Sirkulasi Kas -->
+          <a
+            href="#/sirkulasi-kas"
+            class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+            :class="route === '#/sirkulasi-kas'
+              ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+              : 'text-slate-700 dark:text-slate-200'"
+          >
+            <i data-lucide="wallet" class="h-4 w-4"></i><span class="nav-text">Sirkulasi Kas</span>
+          </a>
+
+          <!-- Kehadiran group -->
+          <details open class="group">
+            <summary
+              class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer select-none">
+              <i data-lucide="users" class="h-4 w-4"></i>
+              <span class="nav-text">Kehadiran</span>
+              <i data-lucide="chevron-down" class="ml-auto h-4 w-4 transition-transform group-open:rotate-180"></i>
+            </summary>
+
+            <div class="mt-1 pl-9 pr-2 space-y-1">
+              <a href="#/kehadiran/kebaktian-umum" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/kebaktian-umum'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Kebaktian Umum</a>
+
+              <a href="#/kehadiran/sekolah-minggu-anak" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/sekolah-minggu-anak'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Sekolah Minggu Kebaktian Anak</a>
+
+              <a href="#/kehadiran/pemuda-remaja" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/pemuda-remaja'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Kebaktian Pemuda Remaja</a>
+
+              <a href="#/kehadiran/kaum-lansia" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/kaum-lansia'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Kebaktian Kaum Lansia</a>
+
+              <a href="#/kehadiran/rumah-tangga" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/rumah-tangga'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Kebaktian Rumah Tangga</a>
+
+              <a href="#/kehadiran/kaum-perempuan" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/kaum-perempuan'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Kebaktian Kaum Perempuan</a>
+
+              <a href="#/kehadiran/kaum-pria" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/kaum-pria'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Kebaktian Kaum Pria</a>
+
+              <a href="#/kehadiran/syukur" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/syukur'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Kebaktian Syukur</a>
+
+              <a href="#/kehadiran/lainnya" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/kehadiran/lainnya'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Kebaktian Lainnya</a>
+            </div>
+          </details>
+
+          <!-- Rekap -->
+          <details class="group">
+            <summary
+              class="flex items-center gap-3 px-3 py-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer select-none"
+            >
+              <i data-lucide="clipboard-list" class="h-4 w-4"></i>
+              <span class="nav-text">Rekap</span>
+              <i data-lucide="chevron-down" class="ml-auto h-4 w-4 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="mt-1 pl-9 pr-2 space-y-1">
+              <a href="#/rekap/sirkulasi-kas" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/rekap/sirkulasi-kas'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Rekap Sirkulasi Kas</a>
+
+              <a href="#/rekap/kehadiran" class="block px-3 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"
+                 :class="route === '#/rekap/kehadiran'
+                  ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+                  : 'text-slate-600 dark:text-slate-300'">Rekap Kehadiran</a>
+            </div>
+          </details>
+
+          <div class="pt-3 mt-3 border-t border-slate-200 dark:border-slate-800"></div>
+
+          <a
+            href="#/pengaturan"
+            class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+            :class="route === '#/pengaturan'
+              ? 'bg-brand-50 text-brand-700 dark:bg-brand-800/40 dark:text-brand-100'
+              : 'text-slate-700 dark:text-slate-200'"
+          >
+            <i data-lucide="settings" class="h-4 w-4"></i><span class="nav-text">Pengaturan</span>
+          </a>
+        </nav>
+
+        <div class="mt-auto pt-6 text-xs text-slate-500 dark:text-slate-400 nav-text">
+  <p>&copy; <span x-text="year"></span> GKP Immanuel Pacet</p>
+</div>
+      </aside>
+
+      <!-- Content -->
+      <div class="flex-1 min-w-0 lg:ml-0">
+        <!-- Topbar -->
+        <header class="sticky top-0 z-30 bg-white/70 dark:bg-slate-900/70 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2 p-3">
+            <button
+              class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden"
+              @click="sidebarOpen=true"
+              aria-label="Buka menu"
+            >
+              <i data-lucide="menu" class="h-5 w-5"></i>
+            </button>
+
+            <div class="hidden md:flex items-center gap-2 text-slate-500 dark:text-slate-400">
+              <i data-lucide="layout-dashboard" class="h-4 w-4"></i>
+              <span class="text-sm">Dashboard</span>
+            </div>
+
+            <div class="ml-auto flex items-center gap-2">
+              <!-- Search -->
+              <label class="relative hidden md:block">
+                <i data-lucide="search" class="absolute left-2 top-2.5 h-4 w-4 text-slate-400"></i>
+                <input
+                  type="search"
+                  placeholder="Cari menu…"
+                  class="pl-8 pr-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-brand-500 outline-none text-sm w-64"
+                />
+              </label>
+
+              <!-- Dark mode toggle -->
+              <button
+                class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                @click="toggleDarkMode()"
+                :title="darkMode ? 'Mode terang' : 'Mode gelap'"
+              >
+                <i :data-lucide="darkMode ? 'sun' : 'moon'" class="h-5 w-5"></i>
+              </button>
+              <!-- Contoh tombol login cepat -->
+<button
+  class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+  @click="(async () => {
+    const email = prompt('Email admin:');
+    const pass = prompt('Password:');
+    if (!email || !pass) return;
+    try { await $store.att.signIn(email, pass); alert('Login sukses'); }
+    catch(e){ alert('Login gagal: ' + e.message); }
+  })()"
+>
+  <i data-lucide="log-in" class="h-5 w-5"></i>
+</button>
+
+              <!-- User -->
+              <div class="flex items-center gap-2 p-1 pr-2 rounded-full border border-slate-200 dark:border-slate-800">
+                <div class="h-8 w-8 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center text-xs font-bold">AL</div>
+                <span class="text-sm hidden sm:block">Admin</span>
+              </div>
+            </div>
+          </div>
+          
+        </header>
+
+        <!-- Main -->
+        <main class="p-4 sm:p-6 lg:p-8 space-y-6">
+          <!-- ====== BERANDA SAJA ====== -->
+          <div x-show="route === '#/beranda'" x-cloak class="space-y-6">
+            <!-- Hero -->
+            <section id="hero" class="space-y-2">
+              <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Selamat datang di Dashboard</h1>
+              <p class="text-slate-600 dark:text-slate-400">
+                Ringkasan cepat dan navigasi ke modul: Sirkulasi Kas, Kehadiran, dan Rekapitulasi.
+              </p>
+            </section>
+
+            <!-- Quick actions / cards -->
+            <section class="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-3">
+              <!-- Sirkulasi Kas -->
+              <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60 p-4">
+                <div class="flex items-start gap-3">
+                  <div class="h-10 w-10 shrink-0 grid place-items-center rounded-xl bg-brand-100 text-brand-700 dark:bg-brand-800/40 dark:text-brand-200">
+                    <i data-lucide="wallet" class="h-5 w-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-base font-semibold">Sirkulasi Kas</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Catat pemasukan & pengeluaran, lihat saldo berjalan.</p>
+                  </div>
+                </div>
+                <div class="mt-4 flex gap-2">
+                  <a href="#/sirkulasi-kas" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-sm">Buka Modul</a>
+                  <a href="#/rekap/sirkulasi-kas" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Lihat Rekap</a>
+                </div>
+              </article>
+
+              <!-- Kehadiran -->
+              <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60 p-4">
+                <div class="flex items-start gap-3">
+                  <div class="h-10 w-10 shrink-0 grid place-items-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-800/40 dark:text-emerald-200">
+                    <i data-lucide="users" class="h-5 w-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-base font-semibold">Kehadiran</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Input Laki-laki, Perempuan, Anak untuk tiap kebaktian.</p>
+                  </div>
+                </div>
+                <div class="mt-4 flex flex-wrap gap-2">
+                  <a href="#/kehadiran/kebaktian-umum" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Umum</a>
+                  <a href="#/kehadiran/sekolah-minggu-anak" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Sekolah Minggu</a>
+                  <a href="#/kehadiran/pemuda-remaja" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Pemuda Remaja</a>
+                  <a href="#/kehadiran/kaum-lansia" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Lansia</a>
+                  <a href="#/kehadiran/rumah-tangga" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Rumah Tangga</a>
+                  <a href="#/kehadiran/kaum-perempuan" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Kaum Perempuan</a>
+                  <a href="#/kehadiran/kaum-pria" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Kaum Pria</a>
+                  <a href="#/kehadiran/syukur" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Syukur</a>
+                </div>
+              </article>
+
+              <!-- Rekap -->
+              <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60 p-4">
+                <div class="flex items-start gap-3">
+                  <div class="h-10 w-10 shrink-0 grid place-items-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-800/40 dark:text-violet-200">
+                    <i data-lucide="clipboard-list" class="h-5 w-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h3 class="text-base font-semibold">Rekap</h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400">Tautan cepat ke rekap kas & kehadiran.</p>
+                  </div>
+                </div>
+                <div class="mt-4 flex gap-2">
+                  <a href="#/rekap/sirkulasi-kas" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-sm">Rekap Sirkulasi Kas</a>
+                  <a href="#/rekap/kehadiran" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">Rekap Kehadiran</a>
+                </div>
+              </article>
+            </section>
+
+            <!-- Statistik & Pengumuman -->
+            <section>
+              <div class="grid gap-4 md:grid-cols-2">
+                <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60">
+                  <h4 class="font-semibold mb-2">Statistik Singkat</h4>
+                  <ul class="text-sm list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-400">
+                    <li>Total saldo berjalan: <span class="font-medium">Rp —</span></li>
+                    <li>Kehadiran minggu ini: <span class="font-medium">— Jemaat</span></li>
+                    <li>Agenda terdekat: <span class="font-medium">—</span></li>
+                  </ul>
+                </div>
+                <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60">
+                  <h4 class="font-semibold mb-2">Pengumuman</h4>
+                  <p class="text-sm text-slate-600 dark:text-slate-400">
+                    Tempatkan informasi singkat untuk jemaat atau internal admin di sini.
+                  </p>
+                </div>
+              </div>
+            </section>
+          </div>
+          <!-- ====== /BERANDA SAJA ====== -->
+
+          <!-- ====== HALAMAN LAIN (route-based) ====== -->
+          <section id="page" class="space-y-4">
+            <!-- Sirkulasi Kas -->
+            <div x-show="route === '#/sirkulasi-kas'" x-cloak>
+              <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60">
+                <h2 class="text-xl font-semibold mb-1">Sirkulasi Kas</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+                  Struktur halaman untuk pencatatan pemasukan & pengeluaran (form & tabel) akan ditempatkan di sini.
+                </p>
+                <div class="grid sm:grid-cols-2 gap-4">
+                  <div class="rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                    <h3 class="font-medium mb-2">Form Transaksi</h3>
+                    <p class="text-sm">[Placeholder Form]</p>
+                  </div>
+                  <div class="rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                    <h3 class="font-medium mb-2">Tabel Transaksi</h3>
+                    <p class="text-sm">[Placeholder Tabel]</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kehadiran pages -->
+            <template x-for="page in attendancePages" :key="page.hash">
+              <div x-show="route === page.hash" x-cloak>
+
+                <!-- === KHUSUS: Sekolah Minggu (ASM & GSM) === -->
+<template x-if="page.hash === '#/kehadiran/sekolah-minggu-anak'">
+  <div
+    class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60"
+    x-data="attendanceFormSM('sekolah_minggu_anak')"
+  >
+    <h2 class="text-xl font-semibold mb-1">Kehadiran — Sekolah Minggu</h2>
+    <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+      Input ASM (Anak) & GSM (Guru). Total otomatis, tersimpan di peramban (localStorage).
+    </p>
+
+    <form @submit.prevent="submit" class="grid md:grid-cols-2 gap-4">
+      <!-- Form -->
+      <div class="rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-3">
+        <h3 class="font-medium">Form Kehadiran</h3>
+
+        <label class="block text-sm">
+          <span class="text-slate-600 dark:text-slate-300">Tanggal</span>
+          <input type="date" x-model="tanggal"
+            class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500" required>
+          <p class="mt-1 text-xs text-slate-500" x-text="formatLongDate(tanggal)"></p>
+        </label>
+
+        <!-- ASM -->
+        <div class="rounded-lg p-3 border border-slate-200 dark:border-slate-700">
+          <div class="text-sm font-medium mb-2">ASM — Anak Sekolah Minggu</div>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block text-sm">
+              <span class="text-slate-600 dark:text-slate-300">Laki-laki</span>
+              <input type="number" inputmode="numeric" min="0" step="1" x-model.number="asmLaki"
+                class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+            </label>
+            <label class="block text-sm">
+              <span class="text-slate-600 dark:text-slate-300">Perempuan</span>
+              <input type="number" inputmode="numeric" min="0" step="1" x-model.number="asmPerempuan"
+                class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+            </label>
+          </div>
+          <p class="mt-2 text-xs text-slate-500">Total ASM: <span class="font-semibold" x-text="asmTotal"></span></p>
+        </div>
+
+        <!-- GSM -->
+        <div class="rounded-lg p-3 border border-slate-200 dark:border-slate-700">
+          <div class="text-sm font-medium mb-2">GSM — Guru Sekolah Minggu</div>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block text-sm">
+              <span class="text-slate-600 dark:text-slate-300">Laki-laki</span>
+              <input type="number" inputmode="numeric" min="0" step="1" x-model.number="gsmLaki"
+                class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+            </label>
+            <label class="block text-sm">
+              <span class="text-slate-600 dark:text-slate-300">Perempuan</span>
+              <input type="number" inputmode="numeric" min="0" step="1" x-model.number="gsmPerempuan"
+                class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+            </label>
+          </div>
+          <p class="mt-2 text-xs text-slate-500">Total GSM: <span class="font-semibold" x-text="gsmTotal"></span></p>
+        </div>
+
+        <label class="block text-sm">
+          <span class="text-slate-600 dark:text-slate-300">Keterangan (opsional)</span>
+          <input type="text" x-model="ket" placeholder="Misal: Ibadah Pagi"
+            class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+        </label>
+
+        <div class="flex items-center justify-between pt-2">
+          <div class="text-sm text-slate-600 dark:text-slate-300">
+            Total: <span class="font-semibold" x-text="total"></span> Orang
+          </div>
+          <div class="space-x-2">
+            <button type="button" @click="resetCounts()"
+              class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">
+              Reset
+            </button>
+            <button type="submit"
+              class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-sm">
+              Simpan
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel + Filter -->
+      <div class="rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 overflow-auto">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-3 sm:justify-between mb-3">
+          <h3 class="font-medium">Tabel Riwayat</h3>
+
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="text-sm">
+              <span class="block text-slate-600 dark:text-slate-300">Filter</span>
+              <select x-model="filterMode"
+                class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                <option value="all">Semua</option>
+                <option value="week">Pekan ini</option>
+                <option value="month">Bulan ini</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+
+            <template x-if="filterMode === 'week' || filterMode === 'month'">
+              <label class="text-sm">
+                <span class="block text-slate-600 dark:text-slate-300">Patokan</span>
+                <input type="date" x-model="anchorToday"
+                  class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+              </label>
+            </template>
+
+            <template x-if="filterMode === 'custom'">
+              <div class="flex items-end gap-2">
+                <label class="text-sm">
+                  <span class="block text-slate-600 dark:text-slate-300">Mulai</span>
+                  <input type="date" x-model="customStart"
+                    class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                </label>
+                <label class="text-sm">
+                  <span class="block text-slate-600 dark:text-slate-300">Selesai</span>
+                  <input type="date" x-model="customEnd"
+                    class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                </label>
+              </div>
+            </template>
+
+            <button @click="exportCSV()"
+              class="ml-auto inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-sm">
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty -->
+        <template x-if="filtered.length === 0">
+          <p class="text-sm text-slate-500">Belum ada data untuk filter ini.</p>
+        </template>
+
+        <!-- Tabel -->
+        <template x-if="filtered.length > 0">
+          <div class="w-full">
+            <table class="min-w-full text-sm">
+              <thead class="text-left text-slate-500">
+                <tr class="border-b border-slate-200 dark:border-slate-700">
+                  <th class="py-2 pr-2">Tanggal</th>
+                  <th class="py-2 pr-2 text-right">ASM L</th>
+                  <th class="py-2 pr-2 text-right">ASM P</th>
+                  <th class="py-2 pr-2 text-right">ASM Total</th>
+                  <th class="py-2 pr-2 text-right">GSM L</th>
+                  <th class="py-2 pr-2 text-right">GSM P</th>
+                  <th class="py-2 pr-2 text-right">GSM Total</th>
+                  <th class="py-2 pr-2 text-right">Total</th>
+                  <th class="py-2 pr-2" class="hidden md:table-cell>Ket</th>
+                  <th class="py-2">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in filtered" :key="row.id">
+                  <tr class="border-b border-slate-200/70 dark:border-slate-700/70">
+                    <td class="py-2 pr-2 whitespace-nowrap" x-text="formatLongDate(row.tanggal)"></td>
+                    <td class="py-2 pr-2 text-right" x-text="row.asmLaki"></td>
+                    <td class="py-2 pr-2 text-right" x-text="row.asmPerempuan"></td>
+                    <td class="py-2 pr-2 text-right" x-text="row.asmTotal"></td>
+                    <td class="py-2 pr-2 text-right" x-text="row.gsmLaki"></td>
+                    <td class="py-2 pr-2 text-right" x-text="row.gsmPerempuan"></td>
+                    <td class="py-2 pr-2 text-right" x-text="row.gsmTotal"></td>
+                    <td class="py-2 pr-2 text-right font-medium" x-text="row.total"></td>
+                    <td class="hidden md:table-cell class="py-2 pr-2 max-w-[14rem] truncate" :title="row.ket" x-text="row.ket || '—'"></td>
+                    <td class="py-2">
+                      <button @click="remove(row.id)"
+                        class="inline-flex items-center px-2 py-1 rounded-md text-xs bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-200 dark:hover:bg-red-900/50">
+                        Hapus
+                      </button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+              <tfoot>
+                <tr class="border-t border-slate-300 dark:border-slate-700 font-semibold">
+                  <td class="py-2 pr-2">TOTAL</td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.asmL"></td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.asmP"></td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.asmT"></td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.gsmL"></td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.gsmP"></td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.gsmT"></td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.all"></td>
+                  <td class="py-2 pr-2">—</td>
+                  <td class="py-2"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </template>
+      </div>
+    </form>
+  </div>
+</template>
+
+<!-- === KHUSUS: Pemuda Remaja (L & P) === -->
+<template x-if="page.hash === '#/kehadiran/pemuda-remaja'">
+  <div
+    class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60"
+    x-data="attendanceFormLP('pemuda_remaja')"
+  >
+    <h2 class="text-xl font-semibold mb-1">Kehadiran — Pemuda Remaja</h2>
+    <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+      Input Laki-laki & Perempuan. Total otomatis, tersimpan di peramban (localStorage).
+    </p>
+
+    <form @submit.prevent="submit" class="grid md:grid-cols-2 gap-4">
+      <!-- Form -->
+      <div class="rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-3">
+        <h3 class="font-medium">Form Kehadiran</h3>
+
+        <label class="block text-sm">
+          <span class="text-slate-600 dark:text-slate-300">Tanggal</span>
+          <input type="date" x-model="tanggal"
+            class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500" required>
+          <p class="mt-1 text-xs text-slate-500" x-text="formatLongDate(tanggal)"></p>
+        </label>
+
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block text-sm">
+            <span class="text-slate-600 dark:text-slate-300">Laki-laki</span>
+            <input type="number" inputmode="numeric" min="0" step="1" x-model.number="laki"
+              class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+          </label>
+          <label class="block text-sm">
+            <span class="text-slate-600 dark:text-slate-300">Perempuan</span>
+            <input type="number" inputmode="numeric" min="0" step="1" x-model.number="perempuan"
+              class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+          </label>
+        </div>
+
+        <label class="block text-sm">
+          <span class="text-slate-600 dark:text-slate-300">Keterangan (opsional)</span>
+          <input type="text" x-model="ket" placeholder="Misal: Ibadah Sore"
+            class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+        </label>
+
+        <div class="flex items-center justify-between pt-2">
+          <div class="text-sm text-slate-600 dark:text-slate-300">
+            Total: <span class="font-semibold" x-text="total"></span> Orang
+          </div>
+          <div class="space-x-2">
+            <button type="button" @click="resetCounts()"
+              class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">
+              Reset
+            </button>
+            <button type="submit"
+              class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-sm">
+              Simpan
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel + Filter -->
+      <div class="rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 overflow-auto">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-3 sm:justify-between mb-3">
+          <h3 class="font-medium">Tabel Riwayat</h3>
+
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="text-sm">
+              <span class="block text-slate-600 dark:text-slate-300">Filter</span>
+              <select x-model="filterMode"
+                class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                <option value="all">Semua</option>
+                <option value="week">Pekan ini</option>
+                <option value="month">Bulan ini</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+
+            <template x-if="filterMode === 'week' || filterMode === 'month'">
+              <label class="text-sm">
+                <span class="block text-slate-600 dark:text-slate-300">Patokan</span>
+                <input type="date" x-model="anchorToday"
+                  class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+              </label>
+            </template>
+
+            <template x-if="filterMode === 'custom'">
+              <div class="flex items-end gap-2">
+                <label class="text-sm">
+                  <span class="block text-slate-600 dark:text-slate-300">Mulai</span>
+                  <input type="date" x-model="customStart"
+                    class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                </label>
+                <label class="text-sm">
+                  <span class="block text-slate-600 dark:text-slate-300">Selesai</span>
+                  <input type="date" x-model="customEnd"
+                    class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                </label>
+              </div>
+            </template>
+
+            <button @click="exportCSV()"
+              class="ml-auto inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-sm">
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty -->
+        <template x-if="filtered.length === 0">
+          <p class="text-sm text-slate-500">Belum ada data untuk filter ini.</p>
+        </template>
+
+        <!-- Tabel -->
+        <template x-if="filtered.length > 0">
+          <div class="w-full">
+            <table class="min-w-full text-sm">
+              <thead class="text-left text-slate-500">
+                <tr class="border-b border-slate-200 dark:border-slate-700">
+                  <th class="py-2 pr-2">Tanggal</th>
+                  <th class="py-2 pr-2 text-right">Laki</th>
+                  <th class="py-2 pr-2 text-right">Perem</th>
+                  <th class="py-2 pr-2 text-right">Total</th>
+                  <th class="py-2 pr-2 hidden md:table-cell">Ket</th>
+                  <th class="py-2">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in filtered" :key="row.id">
+                  <tr class="border-b border-slate-200/70 dark:border-slate-700/70">
+                    <td class="py-2 pr-2 whitespace-nowrap" x-text="formatLongDate(row.tanggal)"></td>
+                    <td class="py-2 pr-2 text-right" x-text="row.laki"></td>
+                    <td class="py-2 pr-2 text-right" x-text="row.perempuan"></td>
+                    <td class="py-2 pr-2 text-right font-medium" x-text="row.total"></td>
+                    <td class="py-2 pr-2 max-w-[14rem] truncate hidden md:table-cell" :title="row.ket" x-text="row.ket || '—'"></td>
+                    <td class="py-2">
+                      <button @click="remove(row.id)"
+                        class="inline-flex items-center px-2 py-1 rounded-md text-xs bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-200 dark:hover:bg-red-900/50">
+                        Hapus
+                      </button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+              <tfoot>
+                <tr class="border-t border-slate-300 dark:border-slate-700 font-semibold">
+                  <td class="py-2 pr-2">TOTAL</td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.sumL"></td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.sumP"></td>
+                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.sumT"></td>
+                  <td class="py-2 pr-2 hidden md:table-cell">—</td>
+                  <td class="py-2"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </template>
+      </div>
+    </form>
+  </div>
+</template>
+
+                <!-- === KHUSUS: Kebaktian Umum === -->
+                <template x-if="page.hash === '#/kehadiran/kebaktian-umum'">
+                  <div
+                    class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60"
+                    x-data="attendanceForm('kebaktian_umum')"
+                  >
+                    <h2 class="text-xl font-semibold mb-1">Kehadiran — Kebaktian Umum</h2>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+                      Input Laki-laki, Perempuan, Anak. Total otomatis, tersimpan di peramban (localStorage).
+                    </p>
+
+                    <!-- Form -->
+                    <form @submit.prevent="submit" class="grid md:grid-cols-2 gap-4">
+                      <div class="rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-3">
+                        <h3 class="font-medium">Form Kehadiran</h3>
+
+                        <label class="block text-sm">
+                          <span class="text-slate-600 dark:text-slate-300">Tanggal</span>
+                          <input type="date" x-model="tanggal"
+                            class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500" required>
+                          <p class="mt-1 text-xs text-slate-500" x-text="formatLongDate(tanggal)"></p>
+                        </label>
+
+                        <div class="grid grid-cols-3 gap-3">
+                          <label class="block text-sm">
+                            <span class="text-slate-600 dark:text-slate-300">Laki-laki</span>
+                            <input type="number" inputmode="numeric" min="0" step="1" x-model.number="laki"
+                              class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+                          </label>
+                          <label class="block text-sm">
+                            <span class="text-slate-600 dark:text-slate-300">Perempuan</span>
+                            <input type="number" inputmode="numeric" min="0" step="1" x-model.number="perempuan"
+                              class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+                          </label>
+                          <label class="block text-sm">
+                            <span class="text-slate-600 dark:text-slate-300">Anak</span>
+                            <input type="number" inputmode="numeric" min="0" step="1" x-model.number="anak"
+                              class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+                          </label>
+                        </div>
+
+                        <label class="block text-sm">
+                          <span class="text-slate-600 dark:text-slate-300">Keterangan (opsional)</span>
+                          <input type="text" x-model="ket" placeholder="Misal: Ibadah Pagi"
+                            class="mt-1 w-full rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500">
+                        </label>
+
+                        <div class="flex items-center justify-between pt-2">
+                          <div class="text-sm text-slate-600 dark:text-slate-300">
+                            Total: <span class="font-semibold" x-text="total"></span> Jemaat
+                          </div>
+                          <div class="space-x-2">
+                            <button type="button" @click="resetCounts()"
+                              class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm">
+                              Reset
+                            </button>
+                            <button type="submit"
+                              class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-sm">
+                              Simpan
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Tabel + Filter -->
+                      <div class="rounded-xl p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 overflow-auto">
+                        <div class="flex flex-col sm:flex-row sm:items-end gap-3 sm:justify-between mb-3">
+                          <h3 class="font-medium">Tabel Riwayat</h3>
+
+                          <!-- Kontrol Filter -->
+                          <div class="flex flex-wrap items-end gap-2">
+                            <label class="text-sm">
+                              <span class="block text-slate-600 dark:text-slate-300">Filter</span>
+                              <select x-model="filterMode"
+                                class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                                <option value="all">Semua</option>
+                                <option value="week">Pekan ini</option>
+                                <option value="month">Bulan ini</option>
+                                <option value="custom">Custom</option>
+                              </select>
+                            </label>
+
+                            <!-- Patokan (week/month) -->
+                            <template x-if="filterMode === 'week' || filterMode === 'month'">
+                              <label class="text-sm">
+                                <span class="block text-slate-600 dark:text-slate-300">Patokan</span>
+                                <input type="date" x-model="anchorToday"
+                                  class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                              </label>
+                            </template>
+
+                            <!-- Rentang custom -->
+                            <template x-if="filterMode === 'custom'">
+                              <div class="flex items-end gap-2">
+                                <label class="text-sm">
+                                  <span class="block text-slate-600 dark:text-slate-300">Mulai</span>
+                                  <input type="date" x-model="customStart"
+                                    class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                                </label>
+                                <label class="text-sm">
+                                  <span class="block text-slate-600 dark:text-slate-300">Selesai</span>
+                                  <input type="date" x-model="customEnd"
+                                    class="mt-1 rounded-lg bg-white/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 px-3 py-2 outline-none focus:border-brand-500 text-sm">
+                                </label>
+                              </div>
+                            </template>
+
+                            <!-- Export -->
+                            <button @click="exportCSV()"
+                              class="ml-auto inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 text-sm">
+                              Export CSV
+                            </button>
+                          </div>
+                        </div>
+
+                        <!-- Empty -->
+                        <template x-if="filtered.length === 0">
+                          <p class="text-sm text-slate-500">Belum ada data untuk filter ini.</p>
+                        </template>
+
+                        <!-- Tabel -->
+                        <template x-if="filtered.length > 0">
+                          <div class="w-full">
+                            <table class="min-w-full text-sm">
+                              <thead class="text-left text-slate-500">
+                                <tr class="border-b border-slate-200 dark:border-slate-700">
+                                  <th class="py-2 pr-2">Tanggal</th>
+                                  <th class="py-2 pr-2 text-right">Laki</th>
+                                  <th class="py-2 pr-2 text-right">Perem</th>
+                                  <th class="py-2 pr-2 text-right">Anak</th>
+                                  <th class="py-2 pr-2 text-right">Total</th>
+                                  <th class="py-2 pr-2">Ket</th>
+                                  <th class="py-2">Aksi</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <template x-for="row in filtered" :key="row.id">
+                                  <tr class="border-b border-slate-200/70 dark:border-slate-700/70">
+                                    <td class="py-2 pr-2 whitespace-nowrap" x-text="formatLongDate(row.tanggal)"></td>
+                                    <td class="py-2 pr-2 text-right" x-text="row.laki"></td>
+                                    <td class="py-2 pr-2 text-right" x-text="row.perempuan"></td>
+                                    <td class="py-2 pr-2 text-right" x-text="row.anak"></td>
+                                    <td class="py-2 pr-2 text-right font-medium" x-text="row.total"></td>
+                                    <td class="py-2 pr-2 max-w-[14rem] truncate" :title="row.ket" x-text="row.ket || '—'"></td>
+                                    <td class="py-2">
+                                      <button @click="remove(row.id)"
+                                        class="inline-flex items-center px-2 py-1 rounded-md text-xs bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-200 dark:hover:bg-red-900/50">
+                                        Hapus
+                                      </button>
+                                    </td>
+                                  </tr>
+                                </template>
+                              </tbody>
+                              <tfoot>
+                                <tr class="border-t border-slate-300 dark:border-slate-700 font-semibold">
+                                  <td class="py-2 pr-2">TOTAL</td>
+                                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.sumL"></td>
+                                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.sumP"></td>
+                                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.sumA"></td>
+                                  <td class="py-2 pr-2 text-right" x-text="grandFiltered.sumT"></td>
+                                  <td class="py-2 pr-2">—</td>
+                                  <td class="py-2"></td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
+                        </template>
+                      </div>
+                    </form>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <!-- Rekap pages -->
+            <div x-show="route === '#/rekap/sirkulasi-kas'" x-cloak>
+              <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60">
+                <h2 class="text-xl font-semibold mb-1">Rekap Sirkulasi Kas</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">Grafik & ringkasan kas (mingguan/bulanan/tahunan) akan ditempatkan di sini.</p>
+              </div>
+            </div>
+
+            <div x-show="route === '#/rekap/kehadiran'" x-cloak>
+              <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60">
+                <h2 class="text-xl font-semibold mb-1">Rekap Kehadiran</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">Grafik & ringkasan kehadiran (per jenis kebaktian & periode) akan ditempatkan di sini.</p>
+              </div>
+            </div>
+
+            <!-- Pengaturan -->
+            <div x-show="route === '#/pengaturan'" x-cloak>
+              <div class="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60">
+                <h2 class="text-xl font-semibold mb-1">Pengaturan</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400">Preferensi tampilan, akun, dan konfigurasi lainnya.</p>
+              </div>
+            </div>
+          </section>
+          <!-- ====== /HALAMAN LAIN ====== -->
+        </main>
+
+        <!-- Footer -->
+        <footer class="border-t border-slate-200 dark:border-slate-800 p-4 text-xs text-slate-500 dark:text-slate-400">
+          Dibangun dengan ❤ untuk pelayanan. — Versi UI: Draft
+        </footer>
+      </div>
+    </div>
+
+    <!-- App logic + Attendance (SATU KALI SAJA) -->
+    <script>
+      function dashboardState() {
+        return {
+          sidebarOpen: false,
+          sidebarCollapsed: false,
+          compactTable: false,
+          route: window.location.hash || "#/beranda",
+          darkMode: false,
+          year: new Date().getFullYear(),
+          attendancePages: [
+            { hash: "#/kehadiran/kebaktian-umum", title: "Kehadiran — Kebaktian Umum" },
+            { hash: "#/kehadiran/sekolah-minggu-anak", title: "Kehadiran — Sekolah Minggu Kebaktian Anak" },
+            { hash: "#/kehadiran/pemuda-remaja", title: "Kehadiran — Kebaktian Pemuda Remaja" },
+            { hash: "#/kehadiran/kaum-lansia", title: "Kehadiran — Kebaktian Kaum Lansia" },
+            { hash: "#/kehadiran/rumah-tangga", title: "Kehadiran — Kebaktian Rumah Tangga" },
+            { hash: "#/kehadiran/kaum-perempuan", title: "Kehadiran — Kebaktian Kaum Perempuan" },
+            { hash: "#/kehadiran/kaum-pria", title: "Kehadiran — Kebaktian Kaum Pria" },
+            { hash: "#/kehadiran/syukur", title: "Kehadiran — Kebaktian Syukur" },
+            { hash: "#/kehadiran/lainnya", title: "Kehadiran — Kebaktian Lainnya (disesuaikan)" },
+          ],
+          init() {
+            const stored = localStorage.getItem("gkp:dark");
+            this.darkMode = stored ? stored === "1" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+            
+            // NEW: load collapse & compact states
+    const col = localStorage.getItem("gkp:navCollapsed");
+    this.sidebarCollapsed = col === "1";
+    const ct = localStorage.getItem("gkp:compact");
+    this.compactTable = ct === "1";
+
+            window.addEventListener("hashchange", () => {
+              this.route = window.location.hash || "#/beranda";
+              this.sidebarOpen = false;
+              if (window.lucide) lucide.createIcons();
+            });
+            if (window.lucide) lucide.createIcons();
+          },
+          toggleDarkMode() {
+            this.darkMode = !this.darkMode;
+            localStorage.setItem("gkp:dark", this.darkMode ? "1" : "0");
+            if (window.lucide) lucide.createIcons();
+          },
+          toggleSidebarWidth() {
+    this.sidebarCollapsed = !this.sidebarCollapsed;
+    localStorage.setItem("gkp:navCollapsed", this.sidebarCollapsed ? "1" : "0");
+    if (window.lucide) lucide.createIcons();
+  },
+  // NEW: toggle compact table
+  toggleCompactTable() {
+    this.compactTable = !this.compactTable;
+    localStorage.setItem("gkp:compact", this.compactTable ? "1" : "0");
+    if (window.lucide) lucide.createIcons();
+  }
+        };
+      }
+
+      // ====== STORE ATTENDANCE (localStorage) ======
+document.addEventListener('alpine:init', () => {
+  Alpine.store('att', {
+    cache: {},  // { [type]: rows[] }
+
+    // === AUTH SINGKAT ===
+    async signIn(email, password) {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      return data;
+    },
+    async signOut() { await sb.auth.signOut(); },
+
+    // === LOAD LIST ===
+    async load(type) {
+      try {
+        const { data, error } = await sb
+          .from('attendance')
+          .select('*')
+          .eq('church_id', CHURCH_ID)
+          .eq('type', type)
+          .order('tanggal', { ascending: false })
+          .order('id', { ascending: false });
+        if (error) throw error;
+        this.cache[type] = data || [];
+        // simpan cache lokal (fallback offline)
+        localStorage.setItem(`gkp:att:${CHURCH_ID}:${type}`, JSON.stringify(this.cache[type]));
+      } catch (e) {
+        const local = localStorage.getItem(`gkp:att:${CHURCH_ID}:${type}`);
+        this.cache[type] = local ? JSON.parse(local) : [];
+      }
+      return this.cache[type];
+    },
+
+    getList(type) {
+      return (this.cache[type] || []).slice();
+    },
+
+    // === INSERT ===
+    async add(type, item) {
+      const payload = {
+        church_id: CHURCH_ID,
+        type,
+        tanggal: item.tanggal,
+        ket: item.ket || '',
+        // umum
+        laki: item.laki || 0,
+        perempuan: item.perempuan || 0,
+        anak: item.anak || 0,
+        // SM
+        asm_laki: item.asmLaki || 0,
+        asm_perempuan: item.asmPerempuan || 0,
+        gsm_laki: item.gsmLaki || 0,
+        gsm_perempuan: item.gsmPerempuan || 0
+      };
+      const { data, error } = await sb.from('attendance').insert(payload).select().single();
+      if (error) throw error;
+      if (!this.cache[type]) this.cache[type] = [];
+      this.cache[type].unshift(data); // terbaru di atas
+      localStorage.setItem(`gkp:att:${CHURCH_ID}:${type}`, JSON.stringify(this.cache[type]));
+    },
+
+    // === DELETE ===
+    async remove(type, id) {
+      const { error } = await sb.from('attendance').delete().eq('id', id);
+      if (error) throw error;
+      if (this.cache[type]) {
+        this.cache[type] = this.cache[type].filter(r => r.id !== id);
+        localStorage.setItem(`gkp:att:${CHURCH_ID}:${type}`, JSON.stringify(this.cache[type]));
+      }
+    }
+  });
+});
+
+      // ====== HELPER TANGGAL ======
+      function formatLongDate(ymd) {
+        if (!ymd) return '—';
+        const [y, m, d] = ymd.split('-').map(n => parseInt(n, 10));
+        const dt = new Date(Date.UTC(y, (m - 1), d, 12, 0, 0)); // aman timezone
+        return dt.toLocaleDateString('id-ID', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+      }
+      function ymdFromDate(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth()+1).padStart(2,'0');
+        const day = String(d.getDate()).padStart(2,'0');
+        return `${y}-${m}-${day}`;
+      }
+      function startOfWeekMonday(d) {
+        const tmp = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const dow = (tmp.getDay() + 6) % 7; // Senin=0
+        tmp.setDate(tmp.getDate() - dow);
+        return tmp;
+      }
+      function endOfWeekMonday(d) {
+        const s = startOfWeekMonday(d);
+        const e = new Date(s);
+        e.setDate(s.getDate() + 6);
+        return e;
+      }
+      function startOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+      function endOfMonth(d)   { return new Date(d.getFullYear(), d.getMonth()+1, 0); }
+
+      // ====== KOMPONEN FORM KEHADIRAN (reusable) ======
+      function attendanceForm(type) {
+        return {
+          type,
+          // Form fields
+          tanggal: new Date().toISOString().slice(0, 10),
+          laki: 0, perempuan: 0, anak: 0, ket: '',
+          get total() { return (Number(this.laki)||0) + (Number(this.perempuan)||0) + (Number(this.anak)||0); },
+          async init() {
+      await this.$store.att.load(this.type);
+    },
+
+          // Filter state
+          filterMode: 'all',             // 'all' | 'week' | 'month' | 'custom'
+          customStart: '',               // YYYY-MM-DD
+          customEnd: '',                 // YYYY-MM-DD
+          anchorToday: ymdFromDate(new Date()),
+
+          // Data dasar
+          get list() { return this.$store.att.getList(this.type); },
+
+          // Data terfilter
+          get filtered() {
+            if (this.filterMode === 'all') return this.list;
+
+            let startY = '', endY = '';
+            if (this.filterMode === 'week') {
+              const base = new Date(this.anchorToday + 'T12:00:00');
+              startY = ymdFromDate(startOfWeekMonday(base));
+              endY   = ymdFromDate(endOfWeekMonday(base));
+            } else if (this.filterMode === 'month') {
+              const base = new Date(this.anchorToday + 'T12:00:00');
+              startY = ymdFromDate(startOfMonth(base));
+              endY   = ymdFromDate(endOfMonth(base));
+            } else if (this.filterMode === 'custom') {
+              startY = this.customStart || '0000-01-01';
+              endY   = this.customEnd   || '9999-12-31';
+            }
+
+            return this.list.filter(r => {
+              const t = r.tanggal || '';
+              return t >= startY && t <= endY;
+            });
+          },
+
+          // Grand total (sesuai filter)
+          get grandFiltered() {
+            let sumL=0,sumP=0,sumA=0,sumT=0;
+            for (const r of this.filtered) {
+              sumL += r.laki||0; sumP += r.perempuan||0; sumA += r.anak||0; sumT += r.total||0;
+            }
+            return { sumL, sumP, sumA, sumT };
+          },
+
+          // Actions
+          submit() {
+            if (!this.tanggal) { alert('Tanggal wajib diisi.'); return; }
+            const item = {
+              id: Date.now(),
+              tanggal: this.tanggal,
+              laki: Math.max(0, Number(this.laki)||0),
+              perempuan: Math.max(0, Number(this.perempuan)||0),
+              anak: Math.max(0, Number(this.anak)||0),
+              total: this.total,
+              ket: (this.ket||'').trim()
+            };
+            this.$store.att.add(this.type, item);
+            this.resetCounts();
+          },
+          resetCounts() { this.laki=0; this.perempuan=0; this.anak=0; this.ket=''; },
+          remove(id) { if (confirm('Hapus baris ini?')) this.$store.att.remove(this.type, id); },
+
+          // Export CSV (data terfilter)
+          exportCSV() {
+            const rows = this.filtered;
+            const header = ['Tanggal','Laki-laki','Perempuan','Anak','Total','Keterangan'];
+            const lines = [];
+            lines.push(header.join(','));
+            for (const r of rows) {
+              const cols = [
+                `"${formatLongDate(r.tanggal)}"`,
+                r.laki, r.perempuan, r.anak, r.total,
+                `"${(r.ket||'').replace(/"/g,'""')}"`
+              ];
+              lines.push(cols.join(','));
+            }
+            const g = this.grandFiltered;
+            lines.push(['TOTAL', g.sumL, g.sumP, g.sumA, g.sumT, ''].join(','));
+
+            const csv = '\ufeff' + lines.join('\n'); // BOM supaya enak di Excel
+            const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+            const a = document.createElement('a');
+            const now = new Date();
+            const fnameDate = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+            a.href = URL.createObjectURL(blob);
+            a.download = `${this.type}_rekap_${fnameDate}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          }
+        }
+      }
+       // === KOMEPONEN: Sekolah Minggu (ASM & GSM) ===
+  function attendanceFormSM(type) {
+    return {
+      type,
+      // Form fields
+      tanggal: new Date().toISOString().slice(0, 10),
+      asmLaki: 0, asmPerempuan: 0,
+      gsmLaki: 0, gsmPerempuan: 0,
+      ket: '',
+      // Totals
+      get asmTotal() { return (Number(this.asmLaki)||0) + (Number(this.asmPerempuan)||0); },
+      get gsmTotal() { return (Number(this.gsmLaki)||0) + (Number(this.gsmPerempuan)||0); },
+      get total()    { return this.asmTotal + this.gsmTotal; },
+      async init() {await this.$store.att.load(this.type);},
+      
+
+      // Filter state (sama seperti modul lain)
+      filterMode: 'all',           // 'all' | 'week' | 'month' | 'custom'
+      customStart: '',
+      customEnd: '',
+      anchorToday: ymdFromDate(new Date()),
+
+      // Data dasar
+      get list() { return this.$store.att.getList(this.type); },
+
+      // Data terfilter
+      get filtered() {
+        if (this.filterMode === 'all') return this.list;
+
+        let startY = '', endY = '';
+        if (this.filterMode === 'week') {
+          const base = new Date(this.anchorToday + 'T12:00:00');
+          startY = ymdFromDate(startOfWeekMonday(base));
+          endY   = ymdFromDate(endOfWeekMonday(base));
+        } else if (this.filterMode === 'month') {
+          const base = new Date(this.anchorToday + 'T12:00:00');
+          startY = ymdFromDate(startOfMonth(base));
+          endY   = ymdFromDate(endOfMonth(base));
+        } else if (this.filterMode === 'custom') {
+          startY = this.customStart || '0000-01-01';
+          endY   = this.customEnd   || '9999-12-31';
+        }
+        return this.list.filter(r => (r.tanggal||'') >= startY && (r.tanggal||'') <= endY);
+      },
+
+      // Grand total (berdasarkan filtered)
+      get grandFiltered() {
+        let asmL=0, asmP=0, asmT=0, gsmL=0, gsmP=0, gsmT=0, all=0;
+        for (const r of this.filtered) {
+          asmL += r.asmLaki||0; asmP += r.asmPerempuan||0; asmT += r.asmTotal||0;
+          gsmL += r.gsmLaki||0; gsmP += r.gsmPerempuan||0; gsmT += r.gsmTotal||0;
+          all  += r.total||0;
+        }
+        return { asmL, asmP, asmT, gsmL, gsmP, gsmT, all };
+      },
+
+      // Actions
+      submit() {
+        if (!this.tanggal) { alert('Tanggal wajib diisi.'); return; }
+        const item = {
+          id: Date.now(),
+          tanggal: this.tanggal,
+          asmLaki: Math.max(0, Number(this.asmLaki)||0),
+          asmPerempuan: Math.max(0, Number(this.asmPerempuan)||0),
+          gsmLaki: Math.max(0, Number(this.gsmLaki)||0),
+          gsmPerempuan: Math.max(0, Number(this.gsmPerempuan)||0),
+          asmTotal: this.asmTotal,
+          gsmTotal: this.gsmTotal,
+          total: this.total,
+          ket: (this.ket||'').trim()
+        };
+        this.$store.att.add(this.type, item);
+        this.resetCounts();
+      },
+      resetCounts() {
+        this.asmLaki=0; this.asmPerempuan=0; this.gsmLaki=0; this.gsmPerempuan=0; this.ket='';
+      },
+      remove(id) { if (confirm('Hapus baris ini?')) this.$store.att.remove(this.type, id); },
+
+      // Export CSV (terfilter)
+      exportCSV() {
+        const rows = this.filtered;
+        const header = ['Tanggal','ASM Laki','ASM Perempuan','ASM Total','GSM Laki','GSM Perempuan','GSM Total','Total','Keterangan'];
+        const lines = [];
+        lines.push(header.join(','));
+        for (const r of rows) {
+          const cols = [
+            `"${formatLongDate(r.tanggal)}"`,
+            r.asmLaki, r.asmPerempuan, r.asmTotal,
+            r.gsmLaki, r.gsmPerempuan, r.gsmTotal,
+            r.total,
+            `"${(r.ket||'').replace(/"/g,'""')}"`
+          ];
+          lines.push(cols.join(','));
+        }
+        const g = this.grandFiltered;
+        lines.push(['TOTAL', g.asmL, g.asmP, g.asmT, g.gsmL, g.gsmP, g.gsmT, g.all, ''].join(','));
+
+        const csv = '\ufeff' + lines.join('\n');
+        const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+        const a = document.createElement('a');
+        const now = new Date();
+        const fnameDate = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+        a.href = URL.createObjectURL(blob);
+        a.download = `${this.type}_rekap_${fnameDate}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    }
+  }
+  // === KOMPONEN: Pemuda Remaja (Laki & Perempuan) ===
+  function attendanceFormLP(type) {
+    return {
+      type,
+      // Form fields
+      tanggal: new Date().toISOString().slice(0, 10),
+      laki: 0, perempuan: 0, ket: '',
+      get total() { return (Number(this.laki)||0) + (Number(this.perempuan)||0); },
+      async init() {
+      await this.$store.att.load(this.type);},  
+
+      // Filter state
+      filterMode: 'all', customStart: '', customEnd: '',
+      anchorToday: ymdFromDate(new Date()),
+
+      // Data dasar
+      get list() { return this.$store.att.getList(this.type); },
+
+      // Data terfilter
+      get filtered() {
+        if (this.filterMode === 'all') return this.list;
+        let startY='', endY='';
+        if (this.filterMode === 'week') {
+          const base = new Date(this.anchorToday + 'T12:00:00');
+          startY = ymdFromDate(startOfWeekMonday(base));
+          endY   = ymdFromDate(endOfWeekMonday(base));
+        } else if (this.filterMode === 'month') {
+          const base = new Date(this.anchorToday + 'T12:00:00');
+          startY = ymdFromDate(startOfMonth(base));
+          endY   = ymdFromDate(endOfMonth(base));
+        } else if (this.filterMode === 'custom') {
+          startY = this.customStart || '0000-01-01';
+          endY   = this.customEnd   || '9999-12-31';
+        }
+        return this.list.filter(r => (r.tanggal||'') >= startY && (r.tanggal||'') <= endY);
+      },
+
+      // Grand total (terfilter)
+      get grandFiltered() {
+        let sumL=0, sumP=0, sumT=0;
+        for (const r of this.filtered) {
+          sumL += r.laki||0; sumP += r.perempuan||0; sumT += r.total||0;
+        }
+        return { sumL, sumP, sumT };
+      },
+
+      // Actions
+      submit() {
+        if (!this.tanggal) { alert('Tanggal wajib diisi.'); return; }
+        const item = {
+          id: Date.now(),
+          tanggal: this.tanggal,
+          laki: Math.max(0, Number(this.laki)||0),
+          perempuan: Math.max(0, Number(this.perempuan)||0),
+          total: this.total,
+          ket: (this.ket||'').trim()
+        };
+        this.$store.att.add(this.type, item);
+        this.resetCounts();
+      },
+      resetCounts() { this.laki=0; this.perempuan=0; this.ket=''; },
+      remove(id) { if (confirm('Hapus baris ini?')) this.$store.att.remove(this.type, id); },
+
+      // Export CSV
+      exportCSV() {
+        const rows = this.filtered;
+        const header = ['Tanggal','Laki-laki','Perempuan','Total','Keterangan'];
+        const lines = [header.join(',')];
+        for (const r of rows) {
+          lines.push([
+            `"${formatLongDate(r.tanggal)}"`,
+            r.laki, r.perempuan, r.total,
+            `"${(r.ket||'').replace(/"/g,'""')}"`
+          ].join(','));
+        }
+        const g = this.grandFiltered;
+        lines.push(['TOTAL', g.sumL, g.sumP, g.sumT, ''].join(','));
+        const csv = '\ufeff' + lines.join('\n');
+        const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+        const a = document.createElement('a');
+        const now = new Date();
+        const fnameDate = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+        a.href = URL.createObjectURL(blob);
+        a.download = `${this.type}_rekap_${fnameDate}.csv`;
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+    }
+  }
+    </script>
+  </body>
+</html>
